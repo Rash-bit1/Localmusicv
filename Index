@@ -1,0 +1,426 @@
+www/index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Music</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+<style>
+:root{--accent:#fa243c;--bg:#161618;--panel:#1e1e21;--text:#f5f5f7;--dim:#9a9aa0;--line:#2c2c30}
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden}
+button{background:none;border:none;color:inherit;cursor:pointer;font:inherit}
+#app{display:grid;grid-template-columns:220px 1fr 440px;grid-template-rows:1fr 88px;height:100vh}
+#app.nolyrics{grid-template-columns:220px 1fr 0}
+#side{background:var(--panel);padding:24px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+#side h1{font-size:20px;margin-bottom:12px}
+#side h1 span{color:var(--accent)}
+.btn{background:#2a2a2e;padding:9px 12px;border-radius:8px;font-size:14px;text-align:left}
+.btn:hover{background:#34343a}
+.btn.red{background:var(--accent)}
+#count{margin-top:auto;color:var(--dim);font-size:12px}
+#main{overflow-y:auto;padding:24px 28px}
+#main header{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+#main h2{font-size:28px;flex:1}
+#search{background:#2a2a2e;border:none;color:var(--text);padding:9px 14px;border-radius:8px;width:240px;outline:none}
+.row{display:grid;grid-template-columns:44px 1fr 1fr 60px;gap:14px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer}
+.row:nth-child(odd){background:rgba(255,255,255,.03)}
+.row:hover{background:rgba(255,255,255,.08)}
+.row.playing .t{color:var(--accent)}
+.row img,.ph{width:44px;height:44px;border-radius:5px;object-fit:cover;background:linear-gradient(135deg,#444,#222);display:grid;place-items:center}
+.t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--dim);text-align:center;margin-top:20vh;line-height:1.8}
+#lyr{position:relative;overflow:hidden;border-left:1px solid var(--line);background:#111}
+#lyrbg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(60px) brightness(.45) saturate(1.4);transition:background-image .6s}
+#lyrscroll{position:absolute;inset:0;overflow-y:auto;padding:45vh 28px 45vh;scrollbar-width:none;
+ mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
+#lyrscroll::-webkit-scrollbar{display:none}
+.ln{font-size:30px;font-weight:700;line-height:1.25;padding:10px 0;opacity:.3;filter:blur(1.2px);transform-origin:left center;
+ transition:opacity .35s,filter .35s,transform .35s;cursor:pointer}
+.ln:hover{opacity:.6;filter:none}
+.ln.active{opacity:1;filter:none;transform:scale(1.04)}
+.ln.past{opacity:.38}
+.plain .ln{cursor:default;font-size:20px;opacity:.85;filter:none}
+#lyrmsg{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);text-align:center;padding:30px;pointer-events:none}
+#src{position:absolute;bottom:8px;right:14px;font-size:11px;color:var(--dim);z-index:2}
+#bar{grid-column:1/-1;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;padding:0 20px;gap:20px}
+#np{display:flex;gap:12px;align-items:center;min-width:0}
+#np img{width:56px;height:56px;border-radius:6px;object-fit:cover;background:#333}
+#ctrl{display:flex;flex-direction:column;align-items:center;gap:6px}
+#btns{display:flex;gap:18px;align-items:center}
+#btns button{font-size:18px;opacity:.85}
+#btns button:hover{opacity:1}
+#btns button.on{color:var(--accent)}
+#play{font-size:30px!important}
+#prog{display:flex;gap:10px;align-items:center;width:100%;font-size:11px;color:var(--dim)}
+input[type=range]{-webkit-appearance:none;appearance:none;background:#444;height:4px;border-radius:2px;outline:none;flex:1}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff}
+#right{display:flex;gap:14px;justify-content:flex-end;align-items:center}
+#right input{max-width:110px}
+#right .on{color:var(--accent)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:22px;width:480px;max-width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog input{width:100%;background:#2a2a2e;border:none;color:var(--text);padding:9px;border-radius:6px;margin:6px 0 14px}
+dialog small{color:var(--dim)}
+#drop{position:fixed;inset:0;background:rgba(250,36,60,.2);border:3px dashed var(--accent);display:none;place-items:center;font-size:28px;z-index:99;pointer-events:none}
+.mobileOnly{display:none}
+@media(max-width:900px){
+  .mobileOnly{display:block}
+  #app,#app.nolyrics{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  #side{display:none}
+  #main,#lyr{grid-column:1;grid-row:1}
+  #main{padding:16px}
+  #main h2{font-size:22px}
+  #search{width:130px}
+  .row{grid-template-columns:44px 1fr 50px}
+  .row>div:nth-child(3){display:none}
+  #app.nolyrics #lyr{display:none}
+  #app:not(.nolyrics) #main{display:none}
+  .ln{font-size:26px}
+  #bar{grid-template-columns:1fr auto;padding:10px 14px;gap:8px}
+  #np{grid-column:1;grid-row:1}
+  #right{grid-column:2;grid-row:1}
+  #right input,#right>span{display:none}
+  #ctrl{grid-column:1/-1;grid-row:2}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <h1><span>♫</span> Music</h1>
+    <button class="btn red" id="addFiles">＋ Add files</button>
+    <button class="btn" id="addFolder">📁 Add folder</button>
+    <button class="btn" id="clear">🗑 Clear library</button>
+    <button class="btn" id="settings">⚙ Lyrics settings</button>
+    <div id="count">0 songs</div>
+  </aside>
+
+  <main id="main">
+    <header><h2>Songs</h2><input id="search" placeholder="Search"><button class="btn red mobileOnly" id="addFiles2">＋</button></header>
+    <div id="list"><div class="empty">Drop music files or a folder here<br>(add .lrc files with the same name for custom lyrics)</div></div>
+  </main>
+
+  <section id="lyr">
+    <div id="lyrbg"></div>
+    <div id="lyrscroll"></div>
+    <div id="lyrmsg">Play a song to see lyrics</div>
+    <div id="src"></div>
+  </section>
+
+  <footer id="bar">
+    <div id="np"><img id="art" alt=""><div style="min-width:0"><div class="t" id="nt">Not playing</div><div class="s" id="na"></div></div></div>
+    <div id="ctrl">
+      <div id="btns">
+        <button id="shuf" title="Shuffle">🔀</button>
+        <button id="prev">⏮</button>
+        <button id="play">▶</button>
+        <button id="next">⏭</button>
+        <button id="rep" title="Repeat">🔁</button>
+      </div>
+      <div id="prog"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="dur">0:00</span></div>
+    </div>
+    <div id="right">
+      <span>🔈</span><input type="range" id="vol" min="0" max="1" step="0.01" value="0.8">
+      <button id="lyrBtn" class="on" title="Lyrics">💬</button>
+    </div>
+  </footer>
+</div>
+
+<div id="drop">Drop to add music</div>
+
+<dialog id="dlg">
+  <h3>Lyrics settings</h3><br>
+  <label>Musixmatch proxy URL (optional)</label>
+  <input id="mxUrl" placeholder="http://localhost:8787/lyrics">
+  <small>Musixmatch needs a key and a proxy server. The app calls <code>URL?artist=..&amp;title=..</code> and expects <code>{"synced":"[00:01.00]..","plain":".."}</code>.</small><br><br>
+  <label><input type="checkbox" id="useLrclib" style="width:auto;margin-right:6px">Use LRCLIB (free synced lyrics)</label><br><br>
+  <button class="btn red" id="saveSet">Save</button>
+</dialog>
+
+<input type="file" id="fileIn" multiple accept="audio/*,.lrc,.mp3,.m4a,.flac,.wav,.ogg,.opus" hidden>
+<input type="file" id="dirIn" webkitdirectory multiple hidden>
+
+<script>
+const $ = s => document.querySelector(s);
+const audio = new Audio();
+audio.volume = 0.8;
+
+let tracks = [];
+let cur = -1, shuffle = false, repeat = 0;
+let lines = [], synced = false, activeIdx = -1, lyricsToken = 0, userScrollUntil = 0;
+
+const cfg = JSON.parse(localStorage.getItem('cfg') || '{"mx":"","lrclib":true}');
+
+$('#addFiles').onclick = () => $('#fileIn').click();
+$('#addFiles2').onclick = () => $('#fileIn').click();
+$('#addFolder').onclick = () => $('#dirIn').click();
+$('#fileIn').onchange = e => addFiles([...e.target.files]);
+$('#dirIn').onchange = e => addFiles([...e.target.files]);
+$('#clear').onclick = () => { audio.pause(); audio.src=''; tracks=[]; cur=-1; renderList(); setNow(null); showMsg('Play a song to see lyrics'); };
+
+addEventListener('dragover', e => { e.preventDefault(); $('#drop').style.display='grid'; });
+addEventListener('dragleave', e => { if(!e.relatedTarget) $('#drop').style.display='none'; });
+addEventListener('drop', async e => {
+  e.preventDefault(); $('#drop').style.display='none';
+  const files = [];
+  const walk = async entry => {
+    if (entry.isFile) files.push(await new Promise(r => entry.file(r)));
+    else if (entry.isDirectory) {
+      const rd = entry.createReader();
+      let batch;
+      do { batch = await new Promise(r => rd.readEntries(r)); for (const x of batch) await walk(x); } while (batch.length);
+    }
+  };
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (items.length) for (const it of items) await walk(it); else files.push(...e.dataTransfer.files);
+  addFiles(files);
+});
+
+const base = n => n.replace(/\.[^.]+$/, '').toLowerCase();
+const isAudio = f => f.type.startsWith('audio/') || /\.(mp3|m4a|flac|wav|ogg|opus|aac)$/i.test(f.name);
+
+async function addFiles(files) {
+  const lrcMap = {};
+  for (const f of files) if (/\.lrc$/i.test(f.name)) lrcMap[base(f.name)] = f;
+  const audios = files.filter(isAudio);
+  const fresh = await Promise.all(audios.map(async f => {
+    const t = { id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()), file: f, url: URL.createObjectURL(f),
+      title: f.name.replace(/\.[^.]+$/, ''), artist: 'Unknown Artist', album: '', art: null, duration: 0, lrc: null, embedded: null };
+    if (lrcMap[base(f.name)]) t.lrc = await lrcMap[base(f.name)].text();
+    await readTags(t);
+    return t;
+  }));
+  tracks.push(...fresh);
+  tracks.sort((a,b) => a.title.localeCompare(b.title));
+  renderList();
+}
+
+function readTags(t) {
+  return new Promise(res => {
+    if (!window.jsmediatags) return res();
+    jsmediatags.read(t.file, {
+      onSuccess: ({tags}) => {
+        if (tags.title)  t.title = tags.title;
+        if (tags.artist) t.artist = tags.artist;
+        if (tags.album)  t.album = tags.album;
+        if (tags.picture) {
+          const p = tags.picture;
+          t.art = URL.createObjectURL(new Blob([new Uint8Array(p.data)], {type: p.format}));
+        }
+        if (tags.lyrics) t.embedded = typeof tags.lyrics === 'string' ? tags.lyrics : tags.lyrics.lyrics;
+        res();
+      },
+      onError: () => res()
+    });
+  });
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function renderList() {
+  const q = $('#search').value.trim().toLowerCase();
+  const el = $('#list');
+  $('#count').textContent = tracks.length + ' songs';
+  if (!tracks.length) { el.innerHTML = '<div class="empty">Tap ＋ to add music files<br>(add .lrc files with the same name for custom lyrics)</div>'; return; }
+  el.innerHTML = '';
+  tracks.forEach((t, i) => {
+    if (q && !(t.title+t.artist+t.album).toLowerCase().includes(q)) return;
+    const d = document.createElement('div');
+    d.className = 'row' + (i === cur ? ' playing' : '');
+    d.innerHTML = `${t.art ? `<img src="${t.art}">` : '<div class="ph">♪</div>'}
+      <div><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}</div></div>
+      <div class="s">${esc(t.album)}</div><div class="s">${t.duration ? fmt(t.duration) : ''}</div>`;
+    d.onclick = () => play(i);
+    el.appendChild(d);
+  });
+}
+$('#search').oninput = renderList;
+
+function play(i) {
+  if (i < 0 || i >= tracks.length) return;
+  cur = i;
+  const t = tracks[i];
+  audio.src = t.url;
+  audio.play();
+  setNow(t);
+  renderList();
+  loadLyrics(t);
+}
+function setNow(t) {
+  $('#nt').textContent = t ? t.title : 'Not playing';
+  $('#na').textContent = t ? t.artist + (t.album ? ' — ' + t.album : '') : '';
+  const art = t && t.art ? t.art : '';
+  if (art) $('#art').src = art; else $('#art').removeAttribute('src');
+  $('#art').style.visibility = art ? 'visible' : 'hidden';
+  $('#lyrbg').style.backgroundImage = art ? `url(${art})` : 'none';
+  document.title = t ? `${t.title} · ${t.artist}` : 'Local Music';
+  if ('mediaSession' in navigator && t) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album,
+      artwork: t.art ? [{ src: t.art }] : [] });
+  }
+}
+function next(auto) {
+  if (!tracks.length) return;
+  if (auto && repeat === 2) { audio.currentTime = 0; audio.play(); return; }
+  let n;
+  if (shuffle) n = Math.floor(Math.random() * tracks.length);
+  else { n = cur + 1; if (n >= tracks.length) { if (repeat === 1 || !auto) n = 0; else return; } }
+  play(n);
+}
+function prev() {
+  if (audio.currentTime > 3) audio.currentTime = 0;
+  else play((cur - 1 + tracks.length) % tracks.length);
+}
+const toggle = () => { if (cur < 0 && tracks.length) play(0); else audio.paused ? audio.play() : audio.pause(); };
+
+$('#play').onclick = toggle;
+$('#next').onclick = () => next(false);
+$('#prev').onclick = prev;
+$('#shuf').onclick = e => { shuffle = !shuffle; e.currentTarget.classList.toggle('on', shuffle); };
+$('#rep').onclick = e => { repeat = (repeat + 1) % 3; e.currentTarget.classList.toggle('on', repeat > 0); e.currentTarget.textContent = repeat === 2 ? '🔂' : '🔁'; };
+$('#vol').oninput = e => audio.volume = e.target.value;
+$('#lyrBtn').onclick = e => { $('#app').classList.toggle('nolyrics'); e.currentTarget.classList.toggle('on'); };
+
+audio.onplay  = () => $('#play').textContent = '⏸';
+audio.onpause = () => $('#play').textContent = '▶';
+audio.onended = () => next(true);
+audio.onloadedmetadata = () => {
+  $('#dur').textContent = fmt(audio.duration);
+  if (tracks[cur] && !tracks[cur].duration) { tracks[cur].duration = audio.duration; renderList(); }
+};
+let seeking = false;
+$('#seek').oninput = () => { seeking = true; };
+$('#seek').onchange = e => { audio.currentTime = e.target.value / 1000 * audio.duration; seeking = false; };
+
+function fmt(s){ s = Math.floor(s||0); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.setActionHandler('play', () => audio.play());
+  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+  navigator.mediaSession.setActionHandler('previoustrack', prev);
+  navigator.mediaSession.setActionHandler('nexttrack', () => next(false));
+}
+addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  if (e.code === 'ArrowRight' && e.shiftKey) next(false);
+  else if (e.code === 'ArrowLeft' && e.shiftKey) prev();
+  else if (e.code === 'ArrowRight') audio.currentTime += 5;
+  else if (e.code === 'ArrowLeft') audio.currentTime -= 5;
+});
+
+function parseLRC(text) {
+  const out = [];
+  const re = /\[(\d+):(\d+(?:[.:]\d+)?)\]/g;
+  let offset = 0;
+  const off = text.match(/\[offset:\s*(-?\d+)\]/i); if (off) offset = parseInt(off[1]) / 1000;
+  for (const raw of text.split(/\r?\n/)) {
+    const stamps = [...raw.matchAll(re)];
+    if (!stamps.length) continue;
+    const txt = raw.replace(re, '').replace(/<\d+:\d+(?:\.\d+)?>/g, '').trim();
+    for (const m of stamps) out.push({ t: parseInt(m[1]) * 60 + parseFloat(m[2].replace(':','.')) - offset, text: txt });
+  }
+  return out.sort((a,b) => a.t - b.t);
+}
+const hasTimestamps = s => /\[\d+:\d+(?:[.:]\d+)?\]/.test(s);
+
+function setLyrics(raw, source) {
+  const el = $('#lyrscroll');
+  el.innerHTML = ''; activeIdx = -1;
+  $('#src').textContent = source ? 'Lyrics: ' + source : '';
+  if (!raw) { lines = []; showMsg('No lyrics found'); return; }
+  $('#lyrmsg').style.display = 'none';
+  synced = hasTimestamps(raw);
+  el.classList.toggle('plain', !synced);
+  lines = synced ? parseLRC(raw)
+                 : raw.split(/\r?\n/).map(x => ({ t: 0, text: x.trim() }));
+  lines.forEach((l, i) => {
+    const d = document.createElement('div');
+    d.className = 'ln';
+    d.textContent = l.text || (synced ? '♪' : '\u00A0');
+    if (synced) d.onclick = () => { audio.currentTime = l.t; audio.play(); };
+    el.appendChild(d);
+  });
+  el.scrollTop = 0;
+}
+function showMsg(m) { const e = $('#lyrmsg'); e.textContent = m; e.style.display = 'grid'; if (m !== 'No lyrics found') { $('#lyrscroll').innerHTML=''; $('#src').textContent=''; } }
+
+async function loadLyrics(t) {
+  const my = ++lyricsToken;
+  lines = []; $('#lyrscroll').innerHTML = ''; $('#src').textContent = '';
+  showMsg('Searching for lyrics…');
+  const done = (raw, src) => { if (my === lyricsToken) setLyrics(raw, src); };
+
+  if (t.lrc) return done(t.lrc, 'local .lrc file');
+
+  const key = 'lyr:' + (t.artist + '|' + t.title).toLowerCase();
+  const cached = localStorage.getItem(key);
+  if (cached) { const c = JSON.parse(cached); if (hasTimestamps(c.raw)) return done(c.raw, c.src + ' (cached)'); }
+
+  let best = null, bestSrc = '';
+  if (t.embedded) {
+    if (hasTimestamps(t.embedded)) return done(t.embedded, 'embedded tag');
+    best = t.embedded; bestSrc = 'embedded tag (unsynced)';
+  }
+  if (!best && cached) { const c = JSON.parse(cached); best = c.raw; bestSrc = c.src + ' (cached)'; }
+
+  const providers = [];
+  if (cfg.lrclib) providers.push(fromLrclib);
+  if (cfg.mx) providers.push(fromMusixmatch);
+  for (const p of providers) {
+    try {
+      const r = await p(t);
+      if (my !== lyricsToken) return;
+      if (!r) continue;
+      if (r.synced) {
+        localStorage.setItem(key, JSON.stringify({ raw: r.synced, src: r.name }));
+        return done(r.synced, r.name);
+      }
+      if (r.plain && !best) { best = r.plain; bestSrc = r.name + ' (unsynced)'; }
+    } catch (e) { console.warn(p.name, e); }
+  }
+  done(best, bestSrc);
+}
+
+async function fromLrclib(t) {
+  const q = new URLSearchParams({ artist_name: t.artist, track_name: t.title });
+  if (t.album) q.set('album_name', t.album);
+  if (t.duration) q.set('duration', Math.round(t.duration));
+  let r = await fetch('https://lrclib.net/api/get?' + q);
+  let j = r.ok ? await r.json() : null;
+  if (!j || (!j.syncedLyrics && !j.plainLyrics)) {
+    r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(t.artist + ' ' + t.title));
+    const arr = r.ok ? await r.json() : [];
+    j = arr.find(x => x.syncedLyrics) || arr[0];
+  }
+  if (!j) return null;
+  return { synced: j.syncedLyrics, plain: j.plainLyrics, name: 'LRCLIB' };
+}
+
+async function fromMusixmatch(t) {
+  const r = await fetch(cfg.mx + '?' + new URLSearchParams({ artist: t.artist, title: t.title, album: t.album, duration: Math.round(t.duration||0) }));
+  if (!r.ok) return null;
+  const j = await r.json();
+  return { synced: j.synced, plain: j.plain, name: 'Musixmatch' };
+}
+
+function tick() {
+  const ct = audio.currentTime;
+  if (!seeking && audio.duration) {
+    $('#seek').value = ct / audio.duration * 1000;
+    $('#cur').textContent = fmt(ct);
+  }
+  if (synced && lines.length) {
+    let lo = 0, hi = lines.length - 1, idx = -1;
+    const t = ct + 0.2;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (lines[m].t <= t) { idx = m; lo = m + 1; } else hi = m - 1; }
+    if (idx !== activeIdx) {
+      const kids = $('#lyrscroll').children;
+      for (let i = 0; i < kids.length; i++) {
+        kids[i].classList.toggle('active', i === idx);
+        kids[i].classList.toggle('past', i < idx);
+      }
+      activeIdx = idx;
+      if (idx >= 0 && Date.now() > userScrollUntil) kids[idx].scrollIntoView({ behavior: 's
