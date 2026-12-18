@@ -1,0 +1,2 @@
+capacitor.config.json
+{ "appId": "com.example.localmusic", "appName": "Local Music", "webDir": "www" }
